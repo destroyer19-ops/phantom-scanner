@@ -1,98 +1,108 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { useEffect } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useApp } from '@/context/app-context';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
+export default function Index() {
+  const { session, restoringSession, isDemo, enterDemoSession } = useApp();
+
+  useEffect(() => {
+    if (!restoringSession && session) {
+      router.replace('/(tabs)/scan');
+    }
+  }, [restoringSession, session]);
+
+  function handleQuickDemo() {
+    enterDemoSession();
+    router.replace('/(tabs)/scan');
   }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+    <ScrollView
+      className="flex-1 bg-white"
+      contentContainerStyle={{ flexGrow: 1 }}
+    >
+      <View className="mx-auto w-full max-w-md flex-1 justify-between px-6 pb-10 pt-16">
+        <View>
+          <View className="mb-10 flex-row items-center">
+            <Image
+              source={require('@/assets/images/phantom-logo.jpg')}
+              style={{ width: 52, height: 52, borderRadius: 14, marginRight: 12 }}
+              contentFit="cover"
+            />
+
+            <View>
+              <Text className="text-xl font-extrabold text-slate-900">
+                Phantom
+              </Text>
+              <Text className="text-sm font-medium text-brand">
+                CHECK-IN
+              </Text>
+            </View>
+          </View>
+
+          <View className="mb-8 items-center justify-center rounded-3xl bg-brand-light py-10">
+            <View className="h-28 w-28 items-center justify-center rounded-3xl border-2 border-green-200 bg-white">
+              <Text className="text-5xl font-bold text-green-600">✓</Text>
+            </View>
+
+            <Text className="mt-5 text-sm font-semibold text-green-800">
+              EVENT ACCESS MADE SIMPLE
+            </Text>
+          </View>
+
+          <Text className="text-4xl font-extrabold leading-tight text-slate-900">
+            Every event.
+            {'\n'}
+            One smooth check-in.
+          </Text>
+
+          <Text className="mt-4 text-base leading-7 text-slate-500">
+            Scan QR codes, register walk-in guests, and monitor live attendance
+            from mobile or web.
+          </Text>
+
+          <View className="mt-8 flex-row gap-3">
+            <View className="flex-1 rounded-2xl border border-slate-100 bg-slate-50 p-4">
+              <Text className="text-lg font-bold text-slate-900">Fast</Text>
+              <Text className="mt-1 text-sm text-slate-500">QR check-in</Text>
+            </View>
+
+            <View className="flex-1 rounded-2xl border border-slate-100 bg-slate-50 p-4">
+              <Text className="text-lg font-bold text-slate-900">Live</Text>
+              <Text className="mt-1 text-sm text-slate-500">
+                Attendance stats
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <View className="mt-8 gap-3">
+          <Pressable
+            onPress={() => router.push('/sign-in')}
+            className="items-center rounded-2xl bg-brand py-4 active:bg-brand-dark"
+          >
+            <Text className="text-base font-bold text-white">Get started</Text>
+          </Pressable>
+
+          {isDemo ? (
+            <Pressable
+              onPress={handleQuickDemo}
+              className="items-center rounded-2xl border border-slate-200 bg-slate-50 py-3.5 active:bg-slate-100"
+            >
+              <Text className="text-sm font-semibold text-slate-700">
+                Open Demo Dashboard (No API needed)
+              </Text>
+            </Pressable>
+          ) : null}
+
+          <Text className="mt-1 text-center text-xs text-slate-400">
+            Secure access for event teams
+          </Text>
+        </View>
+      </View>
+    </ScrollView>
   );
 }
-
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
-});

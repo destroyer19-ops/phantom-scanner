@@ -1,0 +1,95 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Redirect, Tabs } from 'expo-router';
+import { Platform } from 'react-native';
+
+import { useApp } from '@/context/app-context';
+
+export default function TabsLayout() {
+  const { session, restoringSession } = useApp();
+
+  if (restoringSession) {
+    return null;
+  }
+
+  if (!session) {
+    return <Redirect href="/" />;
+  }
+
+  const isViewer = session.role === 'viewer';
+
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: '#7C3AED',
+        tabBarInactiveTintColor: '#64748B',
+        tabBarStyle: {
+          backgroundColor: '#FFFFFF',
+          borderTopColor: '#E2E8F0',
+          height: Platform.OS === 'web' ? 64 : 68,
+          paddingBottom: Platform.OS === 'web' ? 8 : 10,
+          paddingTop: 8,
+        },
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontWeight: '600',
+        },
+      }}
+    >
+      <Tabs.Screen
+        name="scan"
+        options={{
+          title: 'Scan QR',
+          href: isViewer ? null : undefined,
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons
+              name="qr-code-outline"
+              size={size}
+              color={typeof color === 'string' ? color : '#64748B'}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="register"
+        options={{
+          title: 'Walk-In',
+          href: isViewer ? null : undefined,
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons
+              name="person-add-outline"
+              size={size}
+              color={typeof color === 'string' ? color : '#64748B'}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="attendees"
+        options={{
+          title: 'Attendees',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons
+              name="people-outline"
+              size={size}
+              color={typeof color === 'string' ? color : '#64748B'}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="analytics"
+        options={{
+          title: 'Analytics',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons
+              name="bar-chart-outline"
+              size={size}
+              color={typeof color === 'string' ? color : '#64748B'}
+            />
+          ),
+        }}
+      />
+    </Tabs>
+  );
+}
