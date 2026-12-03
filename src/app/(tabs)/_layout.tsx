@@ -1,11 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, Tabs } from 'expo-router';
 import { Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useApp } from '@/context/app-context';
 
 export default function TabsLayout() {
   const { session, restoringSession } = useApp();
+  const insets = useSafeAreaInsets();
 
   if (restoringSession) {
     return null;
@@ -17,6 +19,8 @@ export default function TabsLayout() {
 
   const isViewer = session.role === 'viewer';
 
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'web' ? 12 : 10);
+
   return (
     <Tabs
       screenOptions={{
@@ -26,13 +30,18 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: '#FFFFFF',
           borderTopColor: '#E2E8F0',
-          height: Platform.OS === 'web' ? 64 : 68,
-          paddingBottom: Platform.OS === 'web' ? 8 : 10,
+          height: (Platform.OS === 'web' ? 62 : 60) + bottomInset,
+          paddingBottom: bottomInset,
           paddingTop: 8,
+        },
+        tabBarItemStyle: {
+          justifyContent: 'center',
+          paddingVertical: 2,
         },
         tabBarLabelStyle: {
           fontSize: 12,
           fontWeight: '600',
+          lineHeight: 16,
         },
       }}
     >
