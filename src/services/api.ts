@@ -228,6 +228,23 @@ export const api = {
     });
   },
 
+  async verifyMagicLink(token: string): Promise<StaffSession> {
+    if (isDemoMode) {
+      await new Promise((r) => setTimeout(r, 350));
+      return {
+        token: 'demo-staff-token',
+        email: 'organizer@phantomcheckin.app',
+        name: 'Organizer (Demo)',
+        role: 'organizer',
+        eventName: 'SSC 2026 (Demo)',
+      };
+    }
+    return request('/auth/verify-magic.php', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    });
+  },
+
   async getMe(token: string): Promise<Omit<StaffSession, 'token'>> {
     if (isDemoMode) {
       return {
