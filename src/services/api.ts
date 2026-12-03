@@ -218,12 +218,31 @@ export const api = {
         token: 'demo-staff-token',
         email,
         name: email.split('@')[0] || 'Staff',
+        role: 'organizer',
+        eventName: 'SSC 2026 (Demo)',
       };
     }
     return request('/auth/verify-code.php', {
       method: 'POST',
       body: JSON.stringify({ email, code }),
     });
+  },
+
+  async getMe(token: string): Promise<Omit<StaffSession, 'token'>> {
+    if (isDemoMode) {
+      return {
+        email: 'organizer@phantomcheckin.app',
+        name: 'Organizer (Demo)',
+        role: 'organizer',
+        eventName: 'SSC 2026 (Demo)',
+      };
+    }
+    return request<Omit<StaffSession, 'token'>>('/auth/me.php', {}, token);
+  },
+
+  async logout(token: string): Promise<void> {
+    if (isDemoMode) return;
+    await request('/auth/logout.php', { method: 'POST' }, token);
   },
 
   async listAttendees(token?: string): Promise<Attendee[]> {
@@ -375,17 +394,20 @@ export const api = {
   async addStaff(
     payload: { email: string; displayName: string; role: StaffRole },
     token?: string
-  ): Promise<StaffMember> {
+  ): Promise<{ member: StaffMember; inviteSent: boolean }> {
     if (isDemoMode) {
       return {
-        id: String(Date.now()),
-        email: payload.email.trim().toLowerCase(),
-        displayName: payload.displayName.trim() || payload.email.split('@')[0],
-        role: payload.role,
-        status: 'active',
+        inviteSent: true,
+        member: {
+          id: String(Date.now()),
+          email: payload.email.trim().toLowerCase(),
+          displayName: payload.displayName.trim() || payload.email.split('@')[0],
+          role: payload.role,
+          status: 'invited',
+        },
       };
     }
-    const data = await request<{ member: StaffMember }>(
+    const data = await request<{ member: StaffMember; inviteSent?: boolean }>(
       '/staff.php',
       {
         method: 'POST',
@@ -393,7 +415,35 @@ export const api = {
       },
       token
     );
-    return data.member;
+    return { member: data.member, inviteSent: Boolean(data.inviteSent) };
+  },
+
+  async updateStaffRole(
+    staffId: string,
+    role: StaffRole,
+    token?: string
+  ): Promise<void> {
+    if (isDemoMode) return;
+    await request(
+      '/staff.php',
+      {
+        method: 'POST',
+        body: JSON.stringify({ action: 'update_role', staffId, role }),
+      },
+      token
+    );
+  },
+
+  async removeStaff(staffId: string, token?: string): Promise<void> {
+    if (isDemoMode) return;
+    await request(
+      '/staff.php',
+      {
+        method: 'POST',
+        body: JSON.stringify({ action: 'remove', staffId }),
+      },
+      token
+    );
   },
 
   async toggleStaffStatus(staffId: string, token?: string): Promise<void> {

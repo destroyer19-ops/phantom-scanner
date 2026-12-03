@@ -36,15 +36,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [attendees, setAttendees] = useState<Attendee[]>([]);
   const [loadingAttendees, setLoadingAttendees] = useState(false);
 
-  // Restore saved session on app launch / browser refresh
+  const signOut = useCallback(() => {
+    const token = session?.token;
+    setSession(null);
+    setAttendees([]);
+    AsyncStorage.removeItem(SESSION_STORAGE_KEY).catch(() => {});
+    if (token) {
+      api.logout(token).catch(() => {});
+    }
+  }, [session?.token]);
+
+  // Restore saved session on app launch / browser refresh and sync live role
   useEffect(() => {
     let mounted = true;
     AsyncStorage.getItem(SESSION_STORAGE_KEY)
-      .then((raw) => {
+      .then(async (raw) => {
         if (!mounted || !raw) return;
         const parsed = JSON.parse(raw) as StaffSession;
-        if (parsed?.token && parsed?.email) {
-          setSession(parsed);
+        if (!parsed?.token || !parsed?.email) return;
+        setSession(parsed);
+        try {
+          const fresh = await api.getMe(parsed.token);
+          if (!mounted) return;
+          const updated: StaffSession = { ...parsed, ...fresh };
+          setSession(updated);
+          AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(updated)).catch(() => {});
+        } catch (err) {
+          const msg = err instanceof Error ? err.message.toLowerCase() : '';
+          if (msg.includes('session') || msg.includes('authentication')) {
+            if (mounted) {
+              setSession(null);
+              AsyncStorage.removeItem(SESSION_STORAGE_KEY).catch(() => {});
+            }
+          }
         }
       })
       .catch(() => {
@@ -58,17 +82,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const signOut = useCallback(() => {
-    setSession(null);
-    setAttendees([]);
-    AsyncStorage.removeItem(SESSION_STORAGE_KEY).catch(() => {});
-  }, []);
-
   const refreshAttendees = useCallback(async () => {
     setLoadingAttendees(true);
     try {
-      const list = await api.listAttendees(session?.token);
+      const [list, freshMe] = await Promise.all([
+        api.listAttendees(session?.token),
+        session?.token ? api.getMe(session.token).catch(() => null) : Promise.resolve(null),
+      ]);
       setAttendees(list);
+      if (freshMe && session) {
+        if (
+          freshMe.role !== session.role ||
+          freshMe.name !== session.name ||
+          freshMe.eventName !== session.eventName
+        ) {
+          const updated: StaffSession = { ...session, ...freshMe };
+          setSession(updated);
+          AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(updated)).catch(() => {});
+        }
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (msg.toLowerCase().includes('session') || msg.toLowerCase().includes('authentication')) {
@@ -77,7 +109,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoadingAttendees(false);
     }
-  }, [session?.token, signOut]);
+  }, [session, signOut]);
 
   useEffect(() => {
     if (session) {

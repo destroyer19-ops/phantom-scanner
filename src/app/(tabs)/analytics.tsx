@@ -29,7 +29,8 @@ export default function AnalyticsScreen() {
     signOut,
   } = useApp();
 
-  const isOrganizer = session?.role === 'organizer';
+  const isOwner = session?.role === 'owner';
+  const isOrganizer = isOwner || session?.role === 'organizer';
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
@@ -63,7 +64,7 @@ export default function AnalyticsScreen() {
     }
     setStaffBusy(true);
     try {
-      const added = await api.addStaff(
+      const { member: added, inviteSent } = await api.addStaff(
         { email, displayName: staffName.trim(), role: staffRole },
         session?.token
       );
@@ -75,7 +76,9 @@ export default function AnalyticsScreen() {
       setStaffEmail('');
       setStaffNotice({
         tone: 'success',
-        title: `${added.displayName} (${added.email}) can now sign in.`,
+        title: inviteSent
+          ? `Invite email sent to ${added.displayName} (${added.email}).`
+          : `${added.displayName} (${added.email}) added.`,
       });
     } catch (err) {
       setStaffNotice({
@@ -93,7 +96,7 @@ export default function AnalyticsScreen() {
       setStaffList((prev) =>
         prev.map((s) =>
           s.id === member.id
-            ? { ...s, status: s.status === 'active' ? 'disabled' : 'active' }
+            ? { ...s, status: s.status === 'disabled' ? 'active' : 'disabled' }
             : s
         )
       );
@@ -101,6 +104,41 @@ export default function AnalyticsScreen() {
       setStaffNotice({
         tone: 'danger',
         title: err instanceof Error ? err.message : 'Could not update staff.',
+      });
+    }
+  }
+
+  async function handleRoleChange(member: StaffMember, nextRole: StaffRole) {
+    if (member.role === nextRole) return;
+    try {
+      await api.updateStaffRole(member.id, nextRole, session?.token);
+      setStaffList((prev) =>
+        prev.map((s) => (s.id === member.id ? { ...s, role: nextRole } : s))
+      );
+      setStaffNotice({
+        tone: 'success',
+        title: `Updated ${member.displayName} to ${nextRole}.`,
+      });
+    } catch (err) {
+      setStaffNotice({
+        tone: 'danger',
+        title: err instanceof Error ? err.message : 'Could not change role.',
+      });
+    }
+  }
+
+  async function handleRemoveStaff(member: StaffMember) {
+    try {
+      await api.removeStaff(member.id, session?.token);
+      setStaffList((prev) => prev.filter((s) => s.id !== member.id));
+      setStaffNotice({
+        tone: 'success',
+        title: `Removed ${member.displayName} from this event.`,
+      });
+    } catch (err) {
+      setStaffNotice({
+        tone: 'danger',
+        title: err instanceof Error ? err.message : 'Could not remove staff.',
       });
     }
   }
@@ -175,11 +213,14 @@ export default function AnalyticsScreen() {
           </Text>
           <Text className="mt-0.5 text-sm text-slate-500">
             {session?.email} •{' '}
-            {session?.role === 'organizer'
-              ? 'Organizer'
-              : session?.role === 'viewer'
-                ? 'Viewer'
-                : 'Check-In Staff'}
+            {session?.role === 'owner'
+              ? 'Owner'
+              : session?.role === 'organizer'
+                ? 'Organizer'
+                : session?.role === 'viewer'
+                  ? 'Viewer'
+                  : 'Check-In Staff'}
+            {session?.eventName ? ` • ${session.eventName}` : ''}
             {isDemo ? ' • Demo Mode' : ''}
           </Text>
         </View>
@@ -476,43 +517,105 @@ export default function AnalyticsScreen() {
 
           {staffList.length > 0 ? (
             <View className="mt-5 divide-y divide-slate-100">
-              {staffList.map((member) => (
-                <View
-                  key={member.id}
-                  className="flex-row items-center justify-between py-2.5"
-                >
-                  <View className="flex-1 pr-2">
-                    <Text className="text-sm font-bold text-slate-900">
-                      {member.displayName}
-                    </Text>
-                    <Text className="text-xs text-slate-500">
-                      {member.email} • {member.role}
-                    </Text>
+              {staffList.map((member) => {
+                const isSelf = member.email === session?.email;
+                const canModify = !isSelf && (member.role !== 'owner' || isOwner);
+                const statusBadgeStyle =
+                  member.status === 'active'
+                    ? 'bg-green-100 text-green-800'
+                    : member.status === 'invited'
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-slate-200 text-slate-600';
+
+                return (
+                  <View key={member.id} className="py-3">
+                    <View className="flex-row items-center justify-between gap-2">
+                      <View className="flex-1 pr-2">
+                        <Text className="text-sm font-bold text-slate-900">
+                          {member.displayName}
+                        </Text>
+                        <Text className="text-xs text-slate-500">
+                          {member.email}
+                        </Text>
+                      </View>
+
+                      <View className="flex-row items-center gap-1.5">
+                        <View className={`rounded-lg px-2.5 py-1 ${statusBadgeStyle.split(' ')[0]}`}>
+                          <Text className={`text-[11px] font-bold capitalize ${statusBadgeStyle.split(' ')[1]}`}>
+                            {member.status}
+                          </Text>
+                        </View>
+                        {isSelf ? (
+                          <Text className="ml-1 text-xs font-semibold text-brand">
+                            You
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
+
+                    {canModify ? (
+                      <View className="mt-2.5 flex-row flex-wrap items-center justify-between gap-2">
+                        <View className="flex-row gap-1.5">
+                          {(['checkin_staff', 'organizer', 'viewer'] as const).map(
+                            (r) => {
+                              const active = member.role === r;
+                              const shortLabel =
+                                r === 'checkin_staff'
+                                  ? 'Staff'
+                                  : r === 'organizer'
+                                    ? 'Organizer'
+                                    : 'Viewer';
+                              return (
+                                <Pressable
+                                  key={r}
+                                  onPress={() => handleRoleChange(member, r)}
+                                  className={`rounded-lg border px-2.5 py-1 ${
+                                    active
+                                      ? 'border-brand bg-brand-light'
+                                      : 'border-slate-200 bg-white'
+                                  }`}
+                                >
+                                  <Text
+                                    className={`text-[11px] font-bold ${
+                                      active
+                                        ? 'text-brand-dark'
+                                        : 'text-slate-600'
+                                    }`}
+                                  >
+                                    {shortLabel}
+                                  </Text>
+                                </Pressable>
+                              );
+                            }
+                          )}
+                        </View>
+
+                        <View className="flex-row gap-1.5">
+                          <Pressable
+                            onPress={() => handleToggleStaff(member)}
+                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1"
+                          >
+                            <Text className="text-[11px] font-bold text-slate-700">
+                              {member.status === 'disabled'
+                                ? 'Enable'
+                                : 'Disable'}
+                            </Text>
+                          </Pressable>
+
+                          <Pressable
+                            onPress={() => handleRemoveStaff(member)}
+                            className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1"
+                          >
+                            <Text className="text-[11px] font-bold text-red-700">
+                              Remove
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    ) : null}
                   </View>
-                  {member.email !== session?.email ? (
-                    <Pressable
-                      onPress={() => handleToggleStaff(member)}
-                      className={`rounded-lg px-3 py-1.5 ${
-                        member.status === 'active'
-                          ? 'bg-green-100'
-                          : 'bg-slate-200'
-                      }`}
-                    >
-                      <Text
-                        className={`text-xs font-bold ${
-                          member.status === 'active'
-                            ? 'text-green-800'
-                            : 'text-slate-600'
-                        }`}
-                      >
-                        {member.status === 'active' ? 'Active' : 'Disabled'}
-                      </Text>
-                    </Pressable>
-                  ) : (
-                    <Text className="text-xs font-semibold text-brand">You</Text>
-                  )}
-                </View>
-              ))}
+                );
+              })}
             </View>
           ) : null}
         </View>

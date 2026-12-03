@@ -56,14 +56,14 @@ export type WalkInPayload = {
   qrCode?: string;
 };
 
-export type StaffRole = 'organizer' | 'checkin_staff' | 'viewer';
+export type StaffRole = 'owner' | 'organizer' | 'checkin_staff' | 'viewer';
 
 export type StaffMember = {
   id: string;
   email: string;
   displayName: string;
   role: StaffRole;
-  status: 'active' | 'disabled';
+  status: 'invited' | 'active' | 'disabled';
 };
 
 export type StaffSession = {
@@ -71,4 +71,5 @@ export type StaffSession = {
   email: string;
   name: string;
   role?: StaffRole;
+  eventName?: string;
 };
