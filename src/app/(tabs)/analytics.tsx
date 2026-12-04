@@ -207,7 +207,7 @@ export default function AnalyticsScreen() {
     <ScreenContainer scroll maxWidth="lg">
       {/* Header */}
       <View className="mb-5 flex-row flex-wrap items-center justify-between gap-3">
-        <View>
+        <View className="min-w-0 flex-1">
           <Text className="text-2xl font-extrabold text-slate-900">
             Attendance Analytics
           </Text>

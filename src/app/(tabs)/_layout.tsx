@@ -30,18 +30,23 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: '#FFFFFF',
           borderTopColor: '#E2E8F0',
-          height: (Platform.OS === 'web' ? 62 : 60) + bottomInset,
+          height: Platform.OS === 'web' ? undefined : 64 + bottomInset,
+          minHeight: 68,
           paddingBottom: bottomInset,
-          paddingTop: 8,
+          paddingTop: 10,
         },
         tabBarItemStyle: {
           justifyContent: 'center',
-          paddingVertical: 2,
+          paddingVertical: 4,
+        },
+        tabBarIconStyle: {
+          marginBottom: 2,
         },
         tabBarLabelStyle: {
-          fontSize: 12,
+          fontSize: 11,
           fontWeight: '600',
-          lineHeight: 16,
+          lineHeight: 15,
+          paddingBottom: 2,
         },
       }}
     >
